@@ -1,0 +1,5 @@
+season,cutoff,rows,events,alerts,TP,FP,FN,precision,recall,F1
+Jun-Sep (rise),0.3,172,52,42,23,19,29,0.548,0.442,0.489
+Jun-Sep (rise),0.5,172,52,7,6,1,46,0.857,0.115,0.203
+Oct-Dec (fall),0.3,132,11,24,6,18,5,0.25,0.545,0.343
+Oct-Dec (fall),0.5,132,11,7,4,3,7,0.571,0.364,0.444

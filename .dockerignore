@@ -1,0 +1,12 @@
+venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.vscode/
+.git/
+tests/
+reports/
+logs/
+*.csv
+model_candidate.joblib
+model_backup_*.joblib

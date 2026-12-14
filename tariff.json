@@ -1,0 +1,186 @@
+{
+  "currency": "EGP",
+  "unit": "kWh per month, residential",
+  "default_version": "2026-08",
+  "billing_modes": {
+    "slice": "tier cost = cost at the tier's lower bound + (kWh - lower bound) x price",
+    "whole": "tier cost = total kWh x price (the whole consumption is re-priced at this tier's price)"
+  },
+  "versions": {
+    "2025": {
+      "status": "derived_from_data",
+      "note": "Prices and billing modes were reverse-engineered from the 'Consumption Value (cost)' column of clean_full.csv. 47 of 50 meters are reproduced within 2.8 EGP (rounding). Tier 7 price (2.23) is NOT verified: no row in the data is above 1000 kWh (max 883).",
+      "valid_for": "2025-01 .. 2025-12 (use this version when evaluating on the 2025 dataset)",
+      "tiers": [
+        {
+          "tier": 1,
+          "min_kwh": 0,
+          "max_kwh": 50,
+          "price": 0.68,
+          "billing": "slice"
+        },
+        {
+          "tier": 2,
+          "min_kwh": 50,
+          "max_kwh": 100,
+          "price": 0.78,
+          "billing": "slice"
+        },
+        {
+          "tier": 3,
+          "min_kwh": 100,
+          "max_kwh": 200,
+          "price": 0.95,
+          "billing": "whole"
+        },
+        {
+          "tier": 4,
+          "min_kwh": 200,
+          "max_kwh": 350,
+          "price": 1.55,
+          "billing": "slice"
+        },
+        {
+          "tier": 5,
+          "min_kwh": 350,
+          "max_kwh": 650,
+          "price": 1.95,
+          "billing": "slice"
+        },
+        {
+          "tier": 6,
+          "min_kwh": 650,
+          "max_kwh": 1000,
+          "price": 2.1,
+          "billing": "whole"
+        },
+        {
+          "tier": 7,
+          "min_kwh": 1000,
+          "max_kwh": null,
+          "price": 2.23,
+          "billing": "whole"
+        }
+      ]
+    },
+    "2026-04": {
+      "status": "reported_not_verified_on_official_site",
+      "note": "As reported by Youm7 (2026-04-04) for the Ministry of Electricity announcement: tiers 1-7 unchanged (tier 7 now runs up to 2000 kWh), +16% only above 2000 kWh (tier 8, 2.58). A later Masrawy report (2026-08-01) lists a different structure (see version 2026-08), and one related headline there says there is no 2000 kWh tier, so the two sources conflict. Confirm on the official Ministry / distribution company page.",
+      "valid_for": "from 2026-04 (superseded by 2026-08 if that report is correct)",
+      "tiers": [
+        {
+          "tier": 1,
+          "min_kwh": 0,
+          "max_kwh": 50,
+          "price": 0.68,
+          "billing": "slice"
+        },
+        {
+          "tier": 2,
+          "min_kwh": 50,
+          "max_kwh": 100,
+          "price": 0.78,
+          "billing": "slice"
+        },
+        {
+          "tier": 3,
+          "min_kwh": 100,
+          "max_kwh": 200,
+          "price": 0.95,
+          "billing": "whole"
+        },
+        {
+          "tier": 4,
+          "min_kwh": 200,
+          "max_kwh": 350,
+          "price": 1.55,
+          "billing": "slice"
+        },
+        {
+          "tier": 5,
+          "min_kwh": 350,
+          "max_kwh": 650,
+          "price": 1.95,
+          "billing": "slice"
+        },
+        {
+          "tier": 6,
+          "min_kwh": 650,
+          "max_kwh": 1000,
+          "price": 2.1,
+          "billing": "whole"
+        },
+        {
+          "tier": 7,
+          "min_kwh": 1000,
+          "max_kwh": 2000,
+          "price": 2.23,
+          "billing": "whole"
+        },
+        {
+          "tier": 8,
+          "min_kwh": 2000,
+          "max_kwh": null,
+          "price": 2.58,
+          "billing": "whole"
+        }
+      ]
+    },
+    "2026-08": {
+      "status": "reported_not_verified_on_official_site",
+      "note": "Prices as reported by Masrawy (2026-08-01) for the Ministry of Electricity tariff announced 2026-07-31: tier 1 unchanged, other tiers +12% on average. Tier limits are unchanged. The billing modes (slice / whole) are ASSUMED to be the same as in 2025; confirm with one real 2026 bill and with the official Ministry / distribution company page before the final demo.",
+      "valid_for": "from 2026-08",
+      "tiers": [
+        {
+          "tier": 1,
+          "min_kwh": 0,
+          "max_kwh": 50,
+          "price": 0.68,
+          "billing": "slice"
+        },
+        {
+          "tier": 2,
+          "min_kwh": 50,
+          "max_kwh": 100,
+          "price": 0.87,
+          "billing": "slice"
+        },
+        {
+          "tier": 3,
+          "min_kwh": 100,
+          "max_kwh": 200,
+          "price": 1.06,
+          "billing": "whole"
+        },
+        {
+          "tier": 4,
+          "min_kwh": 200,
+          "max_kwh": 350,
+          "price": 1.74,
+          "billing": "slice"
+        },
+        {
+          "tier": 5,
+          "min_kwh": 350,
+          "max_kwh": 650,
+          "price": 2.18,
+          "billing": "slice"
+        },
+        {
+          "tier": 6,
+          "min_kwh": 650,
+          "max_kwh": 1000,
+          "price": 2.35,
+          "billing": "whole"
+        },
+        {
+          "tier": 7,
+          "min_kwh": 1000,
+          "max_kwh": null,
+          "price": 2.89,
+          "billing": "whole"
+        }
+      ]
+    }
+  }
+}

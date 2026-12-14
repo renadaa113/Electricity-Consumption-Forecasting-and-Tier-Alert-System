@@ -1,0 +1,8 @@
+
+venv/
+__pycache__/
+.pytest_cache/
+.vscode/
+logs/
+model_candidate.joblib
+model_backup_*.joblib
