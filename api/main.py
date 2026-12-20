@@ -124,7 +124,10 @@ def predict(req: PredictRequest, request: Request):
 @app.post("/readings", status_code=201)
 def add_reading(reading: Reading):
     # readings.jsonl is the file scripts/retrain.py trains on.
-    append_log("readings.jsonl", reading.model_dump(mode="json"))
+    try:
+        append_log("readings.jsonl", reading.model_dump(mode="json"))
+    except OSError:
+        logger.exception("Could not write the readings log")
     READINGS.inc()
     try:
         db.save_reading(reading.meter_id, reading.month_date, reading.kwh)
