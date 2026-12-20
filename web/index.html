@@ -151,21 +151,6 @@
       word-break: break-word;
     }
 
-    /* Tier meter */
-    .meter{ display:none; margin-top:14px; padding:16px 18px 18px; border:1px solid #e8edf5; border-radius:14px; background:#fff; }
-    .meter.lv-ok{ color: var(--ok); }
-    .meter.lv-watch{ color: var(--watch); }
-    .meter.lv-high{ color: var(--high); }
-    .meter.lv-unknown{ color: var(--unknown); }
-    .meterTitle{ color: var(--text); font-weight:700; font-size:15px; }
-    .meterTrack{ position:relative; height:14px; border-radius:999px; background:#e9f7ec; margin:40px 0 34px; }
-    .meterOver{ position:absolute; top:0; bottom:0; right:0; background:#ffeaea; border-radius:0 999px 999px 0; }
-    .meterRange{ position:absolute; top:0; bottom:0; border-radius:999px; background: currentColor; opacity:.3; }
-    .meterLimit{ position:absolute; top:-9px; bottom:-9px; width:2px; margin-left:-1px; background: var(--text); }
-    .meterLimitLabel{ position:absolute; top:calc(100% + 14px); transform:translateX(-50%); font-size:12px; color: var(--muted); white-space:nowrap; }
-    .meterPin{ position:absolute; top:50%; width:20px; height:20px; border-radius:50%; background: currentColor; border:3px solid #fff; box-shadow:0 0 0 1px currentColor; transform:translate(-50%,-50%); }
-    .meterPinLabel{ position:absolute; bottom:calc(100% + 14px); transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; color: currentColor; }
-    .meterLegend{ color: var(--muted); font-size:12px; margin-top:-14px; margin-bottom:12px; }
     .errorBox{
       display:none;
       margin-top: 10px;
@@ -231,27 +216,6 @@
         <div class="msg" id="alertMessage"></div>
       </div>
 
-      <div class="meter" id="meter">
-        <div class="meterTitle">Forecast vs. tier limit</div>
-        <div class="meterTrack" id="meterTrack" role="img" aria-label="">
-          <div class="meterOver" id="meterOver"></div>
-          <div class="meterRange" id="meterRange"></div>
-          <div class="meterLimit" id="meterLimit"><span class="meterLimitLabel" id="meterLimitLabel"></span></div>
-          <div class="meterPin" id="meterPin"><span class="meterPinLabel" id="meterPinLabel"></span></div>
-        </div>
-        <div class="meterLegend" id="meterLegend"></div>
-        <div class="resultGrid">
-          <div class="kv">
-            <div class="k" id="meterMarginK">Left before the limit</div>
-            <div class="v" id="meterMarginV">—</div>
-          </div>
-          <div class="kv">
-            <div class="k">Daily budget to stay under the limit</div>
-            <div class="v" id="meterDaily">—</div>
-          </div>
-        </div>
-      </div>
-
       <div style="margin-top: 12px;">
         <h3 style="margin-bottom: 10px;">Forecast result</h3>
 
@@ -302,6 +266,17 @@
             <div class="v" id="likelyRange" style="font-size:16px;">—</div>
           </div>
         </div>
+
+        <div id="chartWrap" style="display:none; margin-top:18px;">
+          <h3 style="margin-bottom:8px;">Trend &amp; forecast</h3>
+          <div id="chart"></div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); margin-top:6px;">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3157d5;margin-right:5px;"></span>Your readings</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16834a;margin-right:5px;"></span>Forecast (colour = alert level)</span>
+            <span><span style="display:inline-block;width:10px;height:10px;background:rgba(22,131,74,0.25);margin-right:5px;"></span>Likely range</span>
+            <span id="limitLegend"><span style="display:inline-block;width:14px;border-top:2px dashed #c53030;margin-right:5px;vertical-align:middle;"></span><span id="limitLegendText">Tier limit</span></span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -347,6 +322,108 @@
   const METERS_URL = "/meters";
 
   const el = (id) => document.getElementById(id);
+
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const LEVEL_COLOR = { ok: "#16834a", watch: "#b7791f", high: "#c53030", unknown: "#64748b" };
+
+  // Draws: past readings, the forecast point, the likely range and the tier limit (plain SVG, no libraries).
+  // Only numbers and fixed words go into the SVG text, so nothing typed by a user can reach the page.
+  function buildChartSvg(history, targetMonth, data){
+    const hasForecast = data.predicted_kwh != null;
+    const n = history.length;
+    if (n === 0 && !hasForecast) return "";
+
+    const W = 640, H = 290, L = 54, R = 40, T = 26, B = 52, PAD = 36;
+    const plotW = W - L - R, plotH = H - T - B;
+    const count = n + (hasForecast ? 1 : 0);
+    const hasLimit = data.threshold_kwh != null;
+
+    const all = history.slice();
+    if (hasForecast) all.push(Number(data.predicted_kwh));
+    if (data.range_high_kwh != null) all.push(Number(data.range_high_kwh));
+    if (hasLimit) all.push(Number(data.threshold_kwh));
+    const top = Math.max(...all, 10) * 1.12;
+
+    // "nice" axis: 4 steps of 1, 2, 2.5, 5 or 10 x a power of ten
+    const raw = top / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
+    const maxV = step * 4;
+
+    const x = (i) => count === 1 ? L + plotW / 2 : L + PAD + ((plotW - 2 * PAD) * i) / (count - 1);
+    const y = (v) => T + plotH - (plotH * v) / maxV;
+    const fmt = (v) => Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).toFixed(1);
+    const monthName = (offset) => MONTHS[(((Number(targetMonth) - 1 + offset) % 12) + 12) % 12];
+
+    const color = LEVEL_COLOR[data.level] || LEVEL_COLOR.unknown;
+    const limitY = hasLimit ? y(Number(data.threshold_kwh)) : null;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Past readings and next month forecast" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, Arial, sans-serif">`;
+
+    // grid + y axis (a grey tick label is hidden when the red limit label would sit on top of it)
+    for (let k = 0; k <= 4; k++){
+      const v = step * k, gy = y(v);
+      svg += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#e2e8f0" stroke-width="1"/>`;
+      if (!hasLimit || Math.abs(gy - limitY) > 13){
+        svg += `<text x="${L - 8}" y="${gy + 4}" text-anchor="end" font-size="11" fill="#64748b">${fmt(v)}</text>`;
+      }
+    }
+    svg += `<text x="${L - 8}" y="${T - 10}" text-anchor="end" font-size="11" fill="#64748b">kWh</text>`;
+
+    // tier limit: dashed red line, its value written on the axis
+    if (hasLimit){
+      svg += `<line x1="${L}" y1="${limitY}" x2="${W - R}" y2="${limitY}" stroke="#c53030" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+      svg += `<text x="${L - 8}" y="${limitY + 4}" text-anchor="end" font-size="11" font-weight="700" fill="#c53030">${fmt(data.threshold_kwh)}</text>`;
+    }
+
+    // history line + points (a label goes under the point when it would touch the limit line)
+    if (n > 1){
+      const pts = history.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+      svg += `<polyline points="${pts}" fill="none" stroke="#3157d5" stroke-width="2.4"/>`;
+    }
+    history.forEach((v, i) => {
+      const nearLimit = hasLimit && Math.abs(y(v) - limitY) < 22;
+      const labelY = nearLimit && v <= Number(data.threshold_kwh) ? y(v) + 22 : y(v) - 11;
+      svg += `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="#3157d5"/>`;
+      svg += `<text x="${x(i)}" y="${labelY}" text-anchor="middle" font-size="12" font-weight="600" fill="#172033">${fmt(v)}</text>`;
+      svg += `<text x="${x(i)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="#64748b">${monthName(i - n)}</text>`;
+    });
+
+    // forecast: dashed link, range band, point
+    if (hasForecast){
+      const fx = x(n), fy = y(Number(data.predicted_kwh));
+      if (n > 0){
+        svg += `<line x1="${x(n - 1)}" y1="${y(history[n - 1])}" x2="${fx}" y2="${fy}" stroke="${color}" stroke-width="2" stroke-dasharray="5 4"/>`;
+      }
+      let labelY = fy - 14;
+      if (data.range_low_kwh != null && data.range_high_kwh != null){
+        const hy = y(Number(data.range_high_kwh)), ly = y(Number(data.range_low_kwh));
+        svg += `<rect x="${fx - 11}" y="${hy}" width="22" height="${Math.max(ly - hy, 2)}" rx="6" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-width="1"/>`;
+        svg += `<text x="${fx + 16}" y="${hy + 4}" font-size="11" fill="${color}">${fmt(data.range_high_kwh)}</text>`;
+        svg += `<text x="${fx + 16}" y="${ly + 4}" font-size="11" fill="${color}">${fmt(data.range_low_kwh)}</text>`;
+        labelY = hy - 8;
+      }
+      // no range band and the label would sit on the limit line: put it under the point instead
+      if (hasLimit && !(data.range_low_kwh != null && data.range_high_kwh != null) && Math.abs(labelY - limitY) < 14){
+        labelY = fy + 26;
+      }
+      if (data.fallback){
+        svg += `<circle cx="${fx}" cy="${fy}" r="7" fill="#ffffff" stroke="${color}" stroke-width="3"/>`;
+      }else{
+        svg += `<circle cx="${fx}" cy="${fy}" r="7.5" fill="${color}"/>`;
+      }
+      svg += `<text x="${fx}" y="${labelY}" text-anchor="middle" font-size="13" font-weight="700" fill="${color}">${fmt(data.predicted_kwh)}</text>`;
+      svg += `<text x="${fx}" y="${H - B + 20}" text-anchor="middle" font-size="12" font-weight="700" fill="${color}">${monthName(0)}</text>`;
+      svg += `<text x="${fx}" y="${H - B + 35}" text-anchor="middle" font-size="11" fill="#64748b">${data.fallback ? "rough estimate" : "forecast"}</text>`;
+    }
+    return svg + "</svg>";
+  }
+
+  function renderChart(history, targetMonth, data){
+    const svg = buildChartSvg(history, targetMonth, data);
+    el("chart").innerHTML = svg;
+    el("chartWrap").style.display = svg ? "block" : "none";
+    el("limitLegend").style.display = data.threshold_kwh == null ? "none" : "inline";
+    el("limitLegendText").textContent = data.threshold_kwh == null ? "" : `Tier ${Number(data.current_tier)} limit: ${Number(data.threshold_kwh)} kWh`;
+  }
 
   function setError(boxId, title, text){
     const box = el(boxId);
@@ -406,69 +483,6 @@
     badge.textContent = level || "unknown";
   }
 
-  const round1 = (x) => Math.round(x * 10) / 10;
-
-  // Draws the forecast against the tier limit, using values the API already returns.
-  function renderMeter(data, level, targetMonth){
-    const box = el("meter");
-    const pred = Number(data.predicted_kwh);
-    const limit = Number(data.threshold_kwh);
-    if (data.predicted_kwh == null || data.threshold_kwh == null ||
-        !isFinite(pred) || !isFinite(limit) || limit <= 0){
-      box.style.display = "none";
-      return;
-    }
-    const low = data.range_low_kwh != null ? Number(data.range_low_kwh) : null;
-    const high = data.range_high_kwh != null ? Number(data.range_high_kwh) : null;
-    const hasRange = low !== null && high !== null && isFinite(low) && isFinite(high);
-
-    const max = Math.max(limit * 1.35, pred * 1.15, hasRange ? high * 1.1 : 0);
-    const pct = (v) => Math.min(100, Math.max(0, (v / max) * 100));
-
-    box.className = "meter lv-" + (["ok","watch","high"].includes(level) ? level : "unknown");
-    box.style.display = "block";
-
-    el("meterOver").style.left = pct(limit) + "%";
-
-    const rangeEl = el("meterRange");
-    if (hasRange){
-      rangeEl.style.display = "block";
-      rangeEl.style.left = pct(low) + "%";
-      rangeEl.style.width = Math.max(1.5, pct(high) - pct(low)) + "%";
-      const conf = data.range_confidence != null ? ` (${Math.round(data.range_confidence * 100)}% likely)` : "";
-      el("meterLegend").textContent = `Shaded band: likely range ${round1(low)} – ${round1(high)} kWh${conf}`;
-    }else{
-      rangeEl.style.display = "none";
-      el("meterLegend").textContent = "";
-    }
-
-    el("meterLimit").style.left = pct(limit) + "%";
-    const limitLabel = el("meterLimitLabel");
-    limitLabel.textContent = `Tier limit ${round1(limit)} kWh`;
-
-    el("meterPin").style.left = pct(pred) + "%";
-    const pinLabel = el("meterPinLabel");
-    pinLabel.textContent = `Forecast ${round1(pred)} kWh`;
-    pinLabel.style.left = "50%";
-
-    const margin = limit - pred;
-    if (margin >= 0){
-      el("meterMarginK").textContent = "Left before the limit";
-      el("meterMarginV").textContent = `${round1(margin)} kWh`;
-    }else{
-      el("meterMarginK").textContent = "Over the limit by";
-      el("meterMarginV").textContent = `${round1(-margin)} kWh`;
-    }
-
-    const days = new Date(new Date().getFullYear(), targetMonth, 0).getDate();
-    el("meterDaily").textContent = (targetMonth >= 1 && targetMonth <= 12)
-      ? `${round1(limit / days)} kWh / day` : "—";
-
-    el("meterTrack").setAttribute("aria-label",
-      `Forecast ${round1(pred)} kWh against a tier limit of ${round1(limit)} kWh. ` +
-      (margin >= 0 ? `${round1(margin)} kWh left.` : `${round1(-margin)} kWh over.`));
-  }
-
   function resetResults(){
     setKV("predictedKwh", "—");
     setKV("currentTier", "—");
@@ -480,9 +494,10 @@
     el("messageShort").textContent = "—";
     el("recommendation").textContent = "—";
     el("likelyRange").textContent = "—";
+    el("chart").innerHTML = "";
+    el("chartWrap").style.display = "none";
     el("alertBox").style.display = "none";
     el("alertMessage").textContent = "";
-    el("meter").style.display = "none";
     clearError("predictError");
   }
 
@@ -632,8 +647,8 @@
       // Display the recommendation extracted from the API message.
       el("recommendation").textContent = recommendationFromMessage(message);
 
-      // Visual forecast vs. tier limit.
-      renderMeter(data, level, target_month);
+      // Chart: the readings that were sent + the forecast
+      renderChart(last_kwh, target_month, data);
 
     }catch(err){
       setError("predictError", "Network Error", "Unable to connect to the server. Please try again.");

@@ -22,3 +22,10 @@ def test_page_calls_existing_endpoints(client):
     html = client.get("/").text
     assert 'const API_URL = "/predict"' in html
     assert 'const READINGS_URL = "/readings"' in html
+    assert 'const METERS_URL = "/meters"' in html
+
+
+def test_page_has_the_forecast_chart(client):
+    html = client.get("/").text
+    assert 'id="chart"' in html
+    assert "function buildChartSvg(" in html

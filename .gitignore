@@ -1,9 +1,12 @@
-
 venv/
 __pycache__/
+*.pyc
 .pytest_cache/
 .vscode/
+.env
+.env.local
 logs/
 model_candidate.joblib
 model_backup_*.joblib
-.env
+tempCodeRunnerFile.py
+*.zip
