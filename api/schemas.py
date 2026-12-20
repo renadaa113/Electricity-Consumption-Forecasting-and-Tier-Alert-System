@@ -27,6 +27,9 @@ class PredictResponse(BaseModel):
     expected_cost: Optional[float]
     cost_if_cross: Optional[float]
     fallback: bool
+    range_low_kwh: Optional[float] = None
+    range_high_kwh: Optional[float] = None
+    range_confidence: Optional[float] = None
 
 
 class Reading(BaseModel):
@@ -41,3 +44,14 @@ class Reading(BaseModel):
     @classmethod
     def first_day_of_month(cls, v: date) -> date:
         return v.replace(day=1)
+
+
+class ReadingOut(BaseModel):
+    month_date: str
+    kwh: float
+
+
+class HistoryResponse(BaseModel):
+    meter_id: str
+    readings: list[ReadingOut]
+    next_month: Optional[int] = None

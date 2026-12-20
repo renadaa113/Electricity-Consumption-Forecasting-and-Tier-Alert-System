@@ -18,3 +18,4 @@ for name, f in rules.items():
     rows.append({"rule": name, "precision_95CI": f"{np.percentile(P,2.5):.2f}-{np.percentile(P,97.5):.2f}",
                  "recall_95CI": f"{np.percentile(R,2.5):.2f}-{np.percentile(R,97.5):.2f}"})
 out = pd.DataFrame(rows); print(out.to_string(index=False)); out.to_csv("reports/alert_bootstrap_ci.csv", index=False)
+

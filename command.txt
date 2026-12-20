@@ -1,0 +1,5 @@
+python -m pytest
+uvicorn api.main:app --reload
+docker build -t tariff-api .
+docker run -p 8000:8000 -v "${PWD}/logs:/app/logs" tariff-api
+docker run --rm tariff-api pip show scikit-learn

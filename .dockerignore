@@ -10,3 +10,5 @@ logs/
 *.csv
 model_candidate.joblib
 model_backup_*.joblib
+monitoring/
+docker-compose.yml

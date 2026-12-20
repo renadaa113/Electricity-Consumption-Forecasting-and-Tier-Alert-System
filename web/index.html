@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Electricity Forecast & Tier Alert</title>
+  <style>
+    :root{
+      --beige: #f3f6fb;
+      --card: #ffffff;
+      --cream: #f8fafc;
+      --text: #172033;
+      --muted: #64748b;
+      --primary: #3157d5;
+      --primary-dark: #2444b4;
+      --ok: #16834a;
+      --watch: #b7791f;
+      --high: #c53030;
+      --unknown: #64748b;
+    }
+    body{
+      margin:0;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #eef3ff 0%, #f7f9fc 48%, #eef6f5 100%);
+      color: var(--text);
+      padding: 28px 18px;
+      min-height: 100vh;
+    }
+    .wrap{
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    header{
+      background: var(--card);
+      border-radius: 20px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 32px rgba(31, 50, 90, 0.08);
+      border: 1px solid rgba(255,255,255,0.9);
+    }
+    h2{ margin:0 0 8px; font-size: clamp(24px, 4vw, 32px); letter-spacing: -0.7px; }
+    header div { max-width: 680px; line-height: 1.6; }
+    .eyebrow { color: var(--primary); text-transform: uppercase; letter-spacing: 1.5px; font-size: 11px; font-weight: 800; margin-bottom: 8px; }
+    .grid{
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    @media (min-width: 900px){
+      .grid{ grid-template-columns: 1fr 1fr; }
+      .span2{ grid-column: span 2; }
+    }
+    .card{
+      background: var(--card);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 12px 30px rgba(31, 50, 90, 0.07);
+      border: 1px solid #e8edf5;
+    }
+    .card h3{ margin: 0 0 10px; }
+    label{
+      display:block;
+      font-size: 14px;
+      margin-top: 10px;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+    input, select, button{
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(0,0,0,0.15);
+      background: var(--cream);
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+    input[type="number"]{
+      -moz-appearance: textfield;
+    }
+    .row2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .actions{
+      display:flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    button{
+      cursor:pointer;
+      border: 0;
+      background: #111827;
+      color: #fff;
+      flex: 1;
+      min-width: 180px;
+    }
+    button.secondary{
+      background: #f1f1f1;
+      color: #111827;
+      border: 1px solid rgba(0,0,0,0.12);
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .resultGrid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 520px){
+      .resultGrid{ grid-template-columns: 1fr 1fr; }
+    }
+
+    .kv{
+      background: rgba(0,0,0,0.03);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid rgba(0,0,0,0.04);
+    }
+    .k{ font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .v{ font-size: 18px; font-weight: 700; }
+
+    .alertBox{
+      margin-top: 12px;
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid rgba(0,0,0,0.07);
+      background: #fff;
+    }
+    .badge{
+      display:inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      margin-right: 8px;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+    .b-ok{ color: var(--ok); background: #e9f7ec; }
+    .b-watch{ color: var(--watch); background: #fff7e1; }
+    .b-high{ color: var(--high); background: #ffeaea; }
+    .b-unknown{ color: var(--unknown); background: #f1f1f1; }
+
+    .msg{
+      margin-top: 8px;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    /* Tier meter */
+    .meter{ display:none; margin-top:14px; padding:16px 18px 18px; border:1px solid #e8edf5; border-radius:14px; background:#fff; }
+    .meter.lv-ok{ color: var(--ok); }
+    .meter.lv-watch{ color: var(--watch); }
+    .meter.lv-high{ color: var(--high); }
+    .meter.lv-unknown{ color: var(--unknown); }
+    .meterTitle{ color: var(--text); font-weight:700; font-size:15px; }
+    .meterTrack{ position:relative; height:14px; border-radius:999px; background:#e9f7ec; margin:40px 0 34px; }
+    .meterOver{ position:absolute; top:0; bottom:0; right:0; background:#ffeaea; border-radius:0 999px 999px 0; }
+    .meterRange{ position:absolute; top:0; bottom:0; border-radius:999px; background: currentColor; opacity:.3; }
+    .meterLimit{ position:absolute; top:-9px; bottom:-9px; width:2px; margin-left:-1px; background: var(--text); }
+    .meterLimitLabel{ position:absolute; top:calc(100% + 14px); transform:translateX(-50%); font-size:12px; color: var(--muted); white-space:nowrap; }
+    .meterPin{ position:absolute; top:50%; width:20px; height:20px; border-radius:50%; background: currentColor; border:3px solid #fff; box-shadow:0 0 0 1px currentColor; transform:translate(-50%,-50%); }
+    .meterPinLabel{ position:absolute; bottom:calc(100% + 14px); transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; color: currentColor; }
+    .meterLegend{ color: var(--muted); font-size:12px; margin-top:-14px; margin-bottom:12px; }
+    .errorBox{
+      display:none;
+      margin-top: 10px;
+      border-radius: 12px;
+      padding: 12px;
+      background: #ffeaea;
+      border: 1px solid rgba(211,47,47,0.25);
+      color: #7f1d1d;
+    }
+    .errorBox strong{ display:block; margin-bottom: 6px; }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Electricity usage insights</div>
+    <h2>Check Your Electricity Forecast</h2>
+    <div style="color: var(--muted); font-size: 14px;">
+      Enter your monthly readings from oldest to newest to calculate your forecast and alert level.
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Predict card -->
+    <div class="card span2">
+      <h3>1) Forecast & Alert</h3>
+
+      <form id="predictForm">
+        <div class="row2">
+          <div>
+            <label for="meterIdPredict">Meter ID (number greater than 0)</label>
+            <input id="meterIdPredict" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 1" />
+          </div>
+          <div>
+            <label for="targetMonth">Target month (1–12)</label>
+            <input id="targetMonth" type="number" min="1" max="12" placeholder="e.g. 1" required />
+          </div>
+        </div>
+
+        <div id="historyHint" style="color: var(--muted); font-size: 13px; margin-top: 8px;"></div>
+
+        <label>Oldest reading (kWh)</label>
+        <input id="r1" type="number" min="0" max="100000" step="0.1" placeholder="e.g. 90" />
+        <label>Previous reading (kWh)</label>
+        <input id="r2" type="number" min="0" max="100000" step="0.1" placeholder="e.g. 95" />
+        <label>Latest reading (kWh)</label>
+        <input id="r3" type="number" min="0" max="100000" step="0.1" placeholder="e.g. 98" />
+
+        <div class="actions">
+          <button type="submit">Get prediction</button>
+          <button type="button" class="secondary" id="clearBtn">Clear</button>
+        </div>
+
+        <div id="predictError" class="errorBox"></div>
+      </form>
+
+      <div class="alertBox" id="alertBox" style="display:none;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap;">
+          <span class="badge" id="levelBadge">Level</span>
+          <div style="color: var(--muted); font-size: 13px;">Alert type</div>
+        </div>
+        <div class="msg" id="alertMessage"></div>
+      </div>
+
+      <div class="meter" id="meter">
+        <div class="meterTitle">Forecast vs. tier limit</div>
+        <div class="meterTrack" id="meterTrack" role="img" aria-label="">
+          <div class="meterOver" id="meterOver"></div>
+          <div class="meterRange" id="meterRange"></div>
+          <div class="meterLimit" id="meterLimit"><span class="meterLimitLabel" id="meterLimitLabel"></span></div>
+          <div class="meterPin" id="meterPin"><span class="meterPinLabel" id="meterPinLabel"></span></div>
+        </div>
+        <div class="meterLegend" id="meterLegend"></div>
+        <div class="resultGrid">
+          <div class="kv">
+            <div class="k" id="meterMarginK">Left before the limit</div>
+            <div class="v" id="meterMarginV">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Daily budget to stay under the limit</div>
+            <div class="v" id="meterDaily">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <h3 style="margin-bottom: 10px;">Forecast result</h3>
+
+        <!-- 9 items as requested -->
+        <div class="resultGrid">
+          <div class="kv">
+            <div class="k">Predicted Consumption (kWh)</div>
+            <div class="v" id="predictedKwh">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Current Tier</div>
+            <div class="v" id="currentTier">—</div>
+          </div>
+
+          <div class="kv">
+            <div class="k">Predicted Tier</div>
+            <div class="v" id="predictedTier">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Probability</div>
+            <div class="v" id="probability">—</div>
+          </div>
+
+          <div class="kv">
+            <div class="k">Alert Level</div>
+            <div class="v" id="alertLevel">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Expected Cost</div>
+            <div class="v" id="expectedCost">—</div>
+          </div>
+
+          <div class="kv">
+            <div class="k">Threshold</div>
+            <div class="v" id="threshold">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Message</div>
+            <div class="v" id="messageShort" style="font-size:14px;font-weight:600;">—</div>
+          </div>
+
+          <div class="kv">
+            <div class="k">Recommendation</div>
+            <div class="v" id="recommendation" style="font-size:14px;font-weight:700;">—</div>
+          </div>
+          <div class="kv">
+            <div class="k">Likely range (kWh)</div>
+            <div class="v" id="likelyRange" style="font-size:16px;">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Readings card -->
+    <div class="card">
+      <h3>2) Add a New Reading</h3>
+
+      <form id="readingForm">
+        <label for="meterIdReading">Meter ID</label>
+        <input id="meterIdReading" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 1" required />
+
+        <label for="monthDate">Month date (YYYY-MM-DD)</label>
+        <input id="monthDate" type="date" required />
+
+        <label for="readingKwh">Consumption (kWh)</label>
+        <input id="readingKwh" type="number" min="0" max="100000" step="0.1" required />
+
+        <div class="actions">
+          <button type="submit">Save reading</button>
+        </div>
+
+        <div id="readingError" class="errorBox"></div>
+        <div id="readingSuccess" class="msg" style="display:none; color: #1b5e20; font-weight:700;"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Additional Information</h3>
+      <div style="color: var(--muted); font-size: 14px; line-height: 1.6;">
+        <ul style="margin:0; padding-left: 18px;">
+          <li>If there are not enough readings, the status will be Unknown and unavailable values will remain blank.</li>
+          <li>When the API indicates a fallback estimate, the result will be labeled “Rough estimate.”</li>
+          <li>Values are displayed directly from the API response.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_URL = "/predict";
+  const READINGS_URL = "/readings";
+  const METERS_URL = "/meters";
+
+  const el = (id) => document.getElementById(id);
+
+  function setError(boxId, title, text){
+    const box = el(boxId);
+    box.style.display = "block";
+    box.textContent = "";
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    const div = document.createElement("div");
+    div.textContent = text;
+    box.append(strong, div);
+  }
+  function formatDetail(detail){
+    if (Array.isArray(detail)){
+      return detail.map(d => (d && d.field)
+        ? `${String(d.field).replace(/^body\./, "")}: ${d.error}`
+        : JSON.stringify(d)).join(" | ");
+    }
+    return String(detail);
+  }
+  function clearError(boxId){
+    const box = el(boxId);
+    box.style.display = "none";
+    box.textContent = "";
+  }
+
+  function setKV(id, value){
+    el(id).textContent = value === null || value === undefined ? "—" : value;
+  }
+
+  function formatMaybeNumber(v){
+    if (v === null || v === undefined) return null;
+    if (typeof v === "number") return v.toString();
+    return v;
+  }
+
+  function recommendationFromMessage(message){
+    // Extract the recommendation from the API message.
+    if (!message) return "—";
+    const s = String(message).trim();
+    // Look for a recommendation phrase in the API message.
+    const m = s.match(/(Try to[^.]*\.[\s\S]*)$/) || s.match(/(Keep an eye[^.]*\.[\s\S]*)$/);
+    return (m ? m[1] : s);
+  }
+
+  function setBadge(level){
+    const badge = el("levelBadge");
+    const alertLevel = el("alertLevel");
+
+    alertLevel.textContent = level || "unknown";
+
+    badge.classList.remove("b-ok","b-watch","b-high","b-unknown");
+    if (level === "ok") badge.classList.add("b-ok");
+    else if (level === "watch") badge.classList.add("b-watch");
+    else if (level === "high") badge.classList.add("b-high");
+    else badge.classList.add("b-unknown");
+
+    badge.textContent = level || "unknown";
+  }
+
+  const round1 = (x) => Math.round(x * 10) / 10;
+
+  // Draws the forecast against the tier limit, using values the API already returns.
+  function renderMeter(data, level, targetMonth){
+    const box = el("meter");
+    const pred = Number(data.predicted_kwh);
+    const limit = Number(data.threshold_kwh);
+    if (data.predicted_kwh == null || data.threshold_kwh == null ||
+        !isFinite(pred) || !isFinite(limit) || limit <= 0){
+      box.style.display = "none";
+      return;
+    }
+    const low = data.range_low_kwh != null ? Number(data.range_low_kwh) : null;
+    const high = data.range_high_kwh != null ? Number(data.range_high_kwh) : null;
+    const hasRange = low !== null && high !== null && isFinite(low) && isFinite(high);
+
+    const max = Math.max(limit * 1.35, pred * 1.15, hasRange ? high * 1.1 : 0);
+    const pct = (v) => Math.min(100, Math.max(0, (v / max) * 100));
+
+    box.className = "meter lv-" + (["ok","watch","high"].includes(level) ? level : "unknown");
+    box.style.display = "block";
+
+    el("meterOver").style.left = pct(limit) + "%";
+
+    const rangeEl = el("meterRange");
+    if (hasRange){
+      rangeEl.style.display = "block";
+      rangeEl.style.left = pct(low) + "%";
+      rangeEl.style.width = Math.max(1.5, pct(high) - pct(low)) + "%";
+      const conf = data.range_confidence != null ? ` (${Math.round(data.range_confidence * 100)}% likely)` : "";
+      el("meterLegend").textContent = `Shaded band: likely range ${round1(low)} – ${round1(high)} kWh${conf}`;
+    }else{
+      rangeEl.style.display = "none";
+      el("meterLegend").textContent = "";
+    }
+
+    el("meterLimit").style.left = pct(limit) + "%";
+    const limitLabel = el("meterLimitLabel");
+    limitLabel.textContent = `Tier limit ${round1(limit)} kWh`;
+
+    el("meterPin").style.left = pct(pred) + "%";
+    const pinLabel = el("meterPinLabel");
+    pinLabel.textContent = `Forecast ${round1(pred)} kWh`;
+    pinLabel.style.left = "50%";
+
+    const margin = limit - pred;
+    if (margin >= 0){
+      el("meterMarginK").textContent = "Left before the limit";
+      el("meterMarginV").textContent = `${round1(margin)} kWh`;
+    }else{
+      el("meterMarginK").textContent = "Over the limit by";
+      el("meterMarginV").textContent = `${round1(-margin)} kWh`;
+    }
+
+    const days = new Date(new Date().getFullYear(), targetMonth, 0).getDate();
+    el("meterDaily").textContent = (targetMonth >= 1 && targetMonth <= 12)
+      ? `${round1(limit / days)} kWh / day` : "—";
+
+    el("meterTrack").setAttribute("aria-label",
+      `Forecast ${round1(pred)} kWh against a tier limit of ${round1(limit)} kWh. ` +
+      (margin >= 0 ? `${round1(margin)} kWh left.` : `${round1(-margin)} kWh over.`));
+  }
+
+  function resetResults(){
+    setKV("predictedKwh", "—");
+    setKV("currentTier", "—");
+    setKV("predictedTier", "—");
+    setKV("probability", "—");
+    setKV("alertLevel", "—");
+    setKV("expectedCost", "—");
+    setKV("threshold", "—");
+    el("messageShort").textContent = "—";
+    el("recommendation").textContent = "—";
+    el("likelyRange").textContent = "—";
+    el("alertBox").style.display = "none";
+    el("alertMessage").textContent = "";
+    el("meter").style.display = "none";
+    clearError("predictError");
+  }
+
+  el("clearBtn").addEventListener("click", () => {
+    el("meterIdPredict").value = "";
+    el("targetMonth").value = "";
+    el("r1").value = "";
+    el("r2").value = "";
+    el("r3").value = "";
+    el("historyHint").textContent = "";
+    resetResults();
+  });
+
+  // When a meter ID is entered, fill the last saved readings and the next month automatically.
+  async function loadHistory(){
+    const hint = el("historyHint");
+    hint.textContent = "";
+    const raw = el("meterIdPredict").value.trim();
+    if (raw === "" || !Number.isInteger(Number(raw)) || Number(raw) <= 0) return;
+    const id = String(Number(raw));
+    try{
+      const resp = await fetch(`${METERS_URL}/${encodeURIComponent(id)}/readings?limit=3`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const values = (data.readings || []).map(r => r.kwh);
+      const boxes = [el("r1"), el("r2"), el("r3")];
+      boxes.forEach(b => { b.value = ""; });
+      values.slice(-3).forEach((v, i, arr) => { boxes[3 - arr.length + i].value = v; });
+      if (values.length && data.next_month) el("targetMonth").value = data.next_month;
+      hint.textContent = values.length
+        ? `Loaded ${values.length} saved reading(s) for meter ${id} and the next month. You can edit them.`
+        : `No saved readings for meter ${id} yet. Enter them manually.`;
+    }catch(err){
+      console.error(err);
+    }
+  }
+  el("meterIdPredict").addEventListener("change", loadHistory);
+
+  el("predictForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearError("predictError");
+    el("alertBox").style.display = "none";
+    el("alertMessage").textContent = "";
+
+    resetResults();
+
+    const target_month = Number(el("targetMonth").value);
+    const meterInput = el("meterIdPredict").value.trim();
+    if (meterInput !== "" && (!Number.isInteger(Number(meterInput)) || Number(meterInput) <= 0)) {
+      setError("predictError", "Invalid Meter ID", "Meter ID must be a whole number greater than 0.");
+      el("meterIdPredict").focus();
+      return;
+    }
+    const meter_id = meterInput === "" ? null : String(Number(meterInput));
+
+    // Ignore empty reading fields.
+    const r1 = el("r1").value === "" ? null : Number(el("r1").value);
+    const r2 = el("r2").value === "" ? null : Number(el("r2").value);
+    const r3 = el("r3").value === "" ? null : Number(el("r3").value);
+
+    const last_kwh = [r1, r2, r3].filter(v => v !== null);
+
+    // No readings entered.
+
+    const payload = {
+      ...(meter_id ? { meter_id } : {}),
+      last_kwh,
+      target_month
+    };
+
+    try{
+      const resp = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await resp.json().catch(() => ({}));
+
+      if (!resp.ok){
+
+        let text = "Request failed.";
+        if (data && data.detail){
+          text = formatDetail(data.detail);
+        }else{
+          text = JSON.stringify(data);
+        }
+        setError("predictError", "API Error", text);
+        return;
+      }
+
+      // data: PredictResponse
+      const fallback = !!data.fallback;
+      const level = data.level || "unknown";
+
+      setBadge(level);
+      el("alertBox").style.display = "block";
+
+      // Display the message returned by the API.
+      const message = data.message || "";
+      el("alertMessage").textContent = message;
+
+      // Predicted Consumption
+      if (fallback && data.predicted_kwh != null){
+        el("predictedKwh").textContent = `${data.predicted_kwh} (Rough estimate)`;
+      }else{
+        el("predictedKwh").textContent = (data.predicted_kwh == null ? "—" : data.predicted_kwh);
+      }
+
+      // Current Tier
+      el("currentTier").textContent = (data.current_tier == null ? "—" : data.current_tier);
+
+      // Predicted Tier
+      el("predictedTier").textContent = (data.predicted_tier == null ? "—" : data.predicted_tier);
+
+      // Probability
+      if (data.probability == null){
+        el("probability").textContent = "—";
+      }else{
+
+        const pct = Math.round(data.probability * 100);
+        el("probability").textContent = `${pct}%`;
+      }
+
+      // Alert Level
+      el("alertLevel").textContent = level;
+
+      // Expected Cost
+      el("expectedCost").textContent = (data.expected_cost == null ? "—" : `${data.expected_cost} EGP`);
+
+      // Threshold
+
+      el("threshold").textContent = (data.threshold_kwh == null ? "—" : `${data.threshold_kwh} kWh`);
+
+      // Likely range
+      if (data.range_low_kwh != null && data.range_high_kwh != null){
+        const conf = data.range_confidence != null ? ` (${Math.round(data.range_confidence * 100)}% likely)` : "";
+        el("likelyRange").textContent = `${data.range_low_kwh} – ${data.range_high_kwh}${conf}`;
+      }else{
+        el("likelyRange").textContent = "—";
+      }
+
+      // Message
+      // Show a shortened version of the API message.
+      el("messageShort").textContent = message.length > 80 ? (message.slice(0,80) + "…") : message;
+
+      // Display the recommendation extracted from the API message.
+      el("recommendation").textContent = recommendationFromMessage(message);
+
+      // Visual forecast vs. tier limit.
+      renderMeter(data, level, target_month);
+
+    }catch(err){
+      setError("predictError", "Network Error", "Unable to connect to the server. Please try again.");
+      console.error(err);
+    }
+  });
+
+  el("readingForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearError("readingError");
+    el("readingSuccess").style.display = "none";
+    el("readingSuccess").textContent = "";
+
+    const meterInput = el("meterIdReading").value.trim();
+    if (!Number.isInteger(Number(meterInput)) || Number(meterInput) <= 0) {
+      setError("readingError", "Invalid Meter ID", "Meter ID must be a whole number greater than 0.");
+      el("meterIdReading").focus();
+      return;
+    }
+    const meter_id = String(Number(meterInput));
+    const month_date = el("monthDate").value; // YYYY-MM-DD
+    const kwh = Number(el("readingKwh").value);
+
+    try{
+      const resp = await fetch(READINGS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          meter_id,
+          month_date,
+          kwh
+        })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+
+      if (!resp.ok){
+        let text = "Request failed.";
+        if (data && data.detail){
+          text = formatDetail(data.detail);
+        }else{
+          text = JSON.stringify(data);
+        }
+        setError("readingError", "API Error", text);
+        return;
+      }
+
+      el("readingSuccess").style.display = "block";
+      el("readingSuccess").textContent = "Reading saved successfully.";
+      el("readingKwh").value = "";
+    }catch(err){
+      setError("readingError", "Network Error", "Unable to connect to the server. Please try again.");
+      console.error(err);
+    }
+  });
+</script>
+</body>
+</html>
